@@ -1,0 +1,5 @@
+{
+  "name": "Lumina Library System",
+  "description": "A comprehensive library management system for tracking books, members, and loans with real-time updates.",
+  "requestFramePermissions": []
+}

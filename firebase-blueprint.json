@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "books": {
+      "title": "Book",
+      "description": "Represents a book in the library inventory.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "The title of the book." },
+        "author": { "type": "string", "description": "The author of the book." },
+        "isbn": { "type": "string", "description": "The ISBN number of the book." },
+        "category": { "type": "string", "description": "The genre or category of the book." },
+        "status": { "type": "string", "enum": ["available", "borrowed", "maintenance"], "description": "The current availability status." },
+        "coverUrl": { "type": "string", "format": "uri", "description": "URL to the book's cover image." },
+        "addedAt": { "type": "string", "format": "date-time", "description": "When the book was added to the library." }
+      },
+      "required": ["title", "author", "isbn", "status"]
+    },
+    "members": {
+      "title": "Member",
+      "description": "Represents a library member.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The full name of the member." },
+        "email": { "type": "string", "format": "email", "description": "The email address of the member." },
+        "phone": { "type": "string", "description": "The phone number of the member." },
+        "role": { "type": "string", "enum": ["admin", "member"], "description": "The role of the user." },
+        "uid": { "type": "string", "description": "The Firebase Auth UID of the user." },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "When the member joined." }
+      },
+      "required": ["name", "email", "role", "uid"]
+    },
+    "loans": {
+      "title": "Loan",
+      "description": "Represents a book loan transaction.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string", "description": "The ID of the borrowed book." },
+        "memberId": { "type": "string", "description": "The ID of the member who borrowed the book." },
+        "borrowedAt": { "type": "string", "format": "date-time", "description": "When the book was borrowed." },
+        "dueDate": { "type": "string", "format": "date-time", "description": "When the book is due for return." },
+        "returnedAt": { "type": "string", "format": "date-time", "description": "When the book was actually returned." },
+        "status": { "type": "string", "enum": ["active", "returned", "overdue"], "description": "The current status of the loan." }
+      },
+      "required": ["bookId", "memberId", "borrowedAt", "dueDate", "status"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": "books",
+      "description": "Collection of books in the library."
+    },
+    "/members/{memberId}": {
+      "schema": "members",
+      "description": "Collection of library members."
+    },
+    "/loans/{loanId}": {
+      "schema": "loans",
+      "description": "Collection of loan records."
+    }
+  }
+}

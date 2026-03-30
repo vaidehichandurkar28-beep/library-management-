@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: books
+    // Document ID: auto-generated
+    // Fields:
+    //   - title: string (required)
+    //   - author: string (required)
+    //   - isbn: string (required)
+    //   - category: string (optional)
+    //   - status: string (required, enum: ["available", "borrowed", "maintenance"])
+    //   - coverUrl: string (optional)
+    //   - addedAt: timestamp (required)
+    //
+    // Collection: members
+    // Document ID: user UID
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required)
+    //   - phone: string (optional)
+    //   - role: string (required, enum: ["admin", "member"])
+    //   - uid: string (required)
+    //   - joinedAt: timestamp (required)
+    //
+    // Collection: loans
+    // Document ID: auto-generated
+    // Fields:
+    //   - bookId: string (required)
+    //   - memberId: string (required)
+    //   - borrowedAt: timestamp (required)
+    //   - dueDate: timestamp (required)
+    //   - returnedAt: timestamp (optional)
+    //   - status: string (required, enum: ["active", "returned", "overdue"])
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "vaidehichandurkar28@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidBook(data) {
+      return hasRequiredFields(['title', 'author', 'isbn', 'status', 'addedAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.author is string && data.author.size() > 0 && data.author.size() < 100 &&
+             data.status in ['available', 'borrowed', 'maintenance'];
+    }
+
+    function isValidMember(data) {
+      return hasRequiredFields(['name', 'email', 'role', 'uid', 'joinedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.role in ['admin', 'member'] &&
+             data.uid == request.auth.uid;
+    }
+
+    function isValidLoan(data) {
+      return hasRequiredFields(['bookId', 'memberId', 'borrowedAt', 'dueDate', 'status']) &&
+             data.status in ['active', 'returned', 'overdue'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /books/{bookId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidBook(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /members/{memberId} {
+      allow read: if isAuthenticated() && (isOwner(memberId) || isAdmin());
+      allow create: if isAuthenticated() && isOwner(memberId) && isValidMember(request.resource.data) && request.resource.data.role == 'member';
+      allow update: if isAuthenticated() && (isAdmin() || (isOwner(memberId) && request.resource.data.role == resource.data.role)) && isValidMember(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /loans/{loanId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.memberId) || isAdmin());
+      allow create: if isAuthenticated() && (isOwner(request.resource.data.memberId) || isAdmin()) && isValidLoan(request.resource.data);
+      allow update: if isAuthenticated() && (isAdmin() || isOwner(resource.data.memberId)) && isValidLoan(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
